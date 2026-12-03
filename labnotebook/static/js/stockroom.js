@@ -1,6 +1,6 @@
 /* Stockroom: the chemicals on hand, one entry per container, with amounts, prices and locations. Containers are
    grouped by compound; a container opens to edit it, record corrections (spill, stocktake) or mark it empty. */
-import { $, $$, api, autocomplete, esc, fmt, ghsImg, parseNum, toast } from "./util.js";
+import { $, $$, api, autocomplete, baseUnit, esc, fmt, fmtQty, fromBase, ghsImg, parseNum, perUnit, toast, trimZeros, unitOptions } from "./util.js";
 import { state } from "./state.js";
 
 const STATUS = { in_use: "In use", empty: "Empty", disposed: "Disposed" };
@@ -19,7 +19,15 @@ const money = (v, digits) => {
     return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: digits ?? (v !== 0 && Math.abs(v) < 1 ? 4 : 2) }).format(v);
   } catch { return `${v.toFixed(2)} ${cur}`; }
 };
-const amt = (v, unit) => (v == null ? "–" : `${fmt(v, 4)} ${unit}`);
+const amt = (v, unit) => fmtQty(v, unit);
+const pu = (i) => i.purchase_unit || i.unit || "g";  // the unit amounts are entered in
+/** "1 gal (3.785 L)": the amount bought, in the unit it was bought in and in metric. */
+function bought(i) {
+  const u = pu(i);
+  if (i.quantity == null) return "–";
+  return ["g", "mL", "kg", "L"].includes(u) ? amt(i.quantity, i.unit) : `${trimZeros(fmt(fromBase(i.quantity, u), 4))} ${u} <span class="sub">(${amt(i.quantity, i.unit)})</span>`;
+}
+const unitPrice = (i) => { const [v, u] = perUnit(i.unit_price, i.unit, i.quantity); return `${money(v)}/${u}`; };
 const day = (v) => (v ? new Date(v + (v.length === 10 ? "T12:00:00" : "")).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
 
 export async function renderStockroom(app) {
@@ -76,9 +84,9 @@ function containerRow(i) {
       <div class="sub">${esc([i.grade, i.catalog_no ? `#${i.catalog_no}` : "", i.lot ? `lot ${i.lot}` : ""].filter(Boolean).join(" · ") || "–")}</div></div>
     <div class="st-left" data-label="Left">
       <div class="st-bar ${i.low ? "low" : ""}"><span style="width:${pct ?? 0}%"></span></div>
-      <div><b>${amt(i.left, i.unit)}</b> <span class="sub">of ${amt(i.quantity, i.unit)}</span></div>
+      <div><b>${amt(i.left, i.unit)}</b> <span class="sub">of ${bought(i)}</span></div>
       ${i.reserved ? `<div class="sub">${amt(i.reserved, i.unit)} reserved</div>` : ""}</div>
-    <div class="st-price num" data-label="Price">${i.price != null ? `${money(i.price)}<div class="sub">${money(i.unit_price)}/${esc(i.unit)}</div>` : '<span class="sub">no price</span>'}</div>
+    <div class="st-price num" data-label="Price">${i.price != null ? `${money(i.price)}<div class="sub">${unitPrice(i)}</div>` : '<span class="sub">no price</span>'}</div>
     <div class="st-value num" data-label="Value left">${money(i.value_left)}</div>
     <div class="st-loc" data-label="Location">${esc(i.location || "–")}${i.expires_at ? `<div class="sub">expires ${esc(day(i.expires_at))}</div>` : ""}</div>
   </div>${openId === i.id && detail ? detailPanel(detail) : ""}`;
@@ -106,8 +114,8 @@ function field(name, label, value, { type = "text", step, placeholder = "", list
 
 function itemFields(i) {
   return `<div class="st-form">
-    ${field("quantity", `Amount bought`, i.quantity, { type: "number", step: "any" })}
-    <label class="field"><span>Unit</span><select name="unit">${["g", "mL"].map((u) => `<option ${i.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select></label>
+    ${field("quantity", `Amount bought`, fromBase(i.quantity, pu(i)), { type: "number", step: "any" })}
+    <label class="field"><span>Unit</span><select name="unit">${unitOptions(pu(i))}</select></label>
     ${field("price", `Price paid (${esc(data.currency)})`, i.price, { type: "number", step: "any", placeholder: "total, incl. shipping if you like" })}
     ${field("supplier", "Supplier", i.supplier, { list: "st-suppliers" })}
     ${field("catalog_no", "Catalogue no.", i.catalog_no)}
@@ -121,7 +129,7 @@ function itemFields(i) {
     ${field("received_at", "Received", (i.received_at || "").slice(0, 10), { type: "date" })}
     ${field("opened_at", "Opened", (i.opened_at || "").slice(0, 10), { type: "date" })}
     ${field("expires_at", "Expires", (i.expires_at || "").slice(0, 10), { type: "date" })}
-    ${field("low_threshold", `Warn below (${esc(i.unit || "g")})`, i.low_threshold, { type: "number", step: "any" })}
+    ${field("low_threshold", `Warn below (${esc(pu(i))})`, fromBase(i.low_threshold, pu(i)), { type: "number", step: "any" })}
     <label class="field wide"><span>Notes</span><input name="notes" value="${esc(i.notes || "")}"></label>
   </div>`;
 }
@@ -132,14 +140,15 @@ function detailPanel(d) {
     <div class="st-detail-grid"><form class="st-edit" id="st-edit">${itemFields(i)}</form>
       <div class="st-side">
         <h4>Amount</h4>
-        <dl class="st-dl"><dt>Bought</dt><dd>${amt(i.quantity, i.unit)}</dd>
+        <dl class="st-dl"><dt>Bought</dt><dd>${bought(i)}</dd>
           <dt>Corrections</dt><dd>${i.corrections ? `${i.corrections > 0 ? "+" : ""}${amt(i.corrections, i.unit)}` : "–"}</dd>
           <dt>Used in experiments</dt><dd>${i.used ? amt(i.used, i.unit) : "–"}</dd>
           <dt>Left</dt><dd><b>${amt(i.left, i.unit)}</b></dd>
           <dt>Reserved (planned)</dt><dd>${i.reserved ? amt(i.reserved, i.unit) : "–"}</dd></dl>
         <form class="row st-adjust" id="st-adjust">
           <select name="mode" aria-label="Kind of correction"><option value="delta">Change by</option><option value="actual">Amount found</option></select>
-          <input name="value" inputmode="decimal" placeholder="${esc(i.unit)}" aria-label="Amount" required>
+          <input name="value" inputmode="decimal" placeholder="amount" aria-label="Amount" required>
+          <select name="unit" aria-label="Unit">${unitOptions(pu(i), i.unit)}</select>
           <input name="reason" class="grow" placeholder="Reason (spill, recount…)" aria-label="Reason">
           <button class="btn small">Record</button></form>
         ${d.adjustments.length ? `<ul class="mini st-adj">${d.adjustments.map((a) => `<li><span>${esc(day(a.ts.slice(0, 10)))} · ${esc(a.reason || "correction")}</span>
@@ -275,8 +284,14 @@ function bind(app) {
       let v = el.value;
       if (el.type === "number") { v = parseNum(v); if (Number.isNaN(v)) { toast("Enter a number.", true); return; } }
       else v = v.trim() || null;
+      // amounts are sent with the unit they are shown in; changing the unit re-reads the typed amounts in it
+      let body = { [el.name]: v };
+      if (["quantity", "low_threshold", "unit"].includes(el.name)) {
+        body = { unit: ed.elements.unit.value };
+        for (const k of ["quantity", "low_threshold"]) { const n = parseNum(ed.elements[k].value); if (n != null && !Number.isNaN(n)) body[k] = n; }
+      }
       try {
-        await api("PUT", `/api/stockroom/${id}`, { [el.name]: v });
+        await api("PUT", `/api/stockroom/${id}`, body);
         await reload(app);
       } catch (err) { toast(err.message, true); }
     }));
@@ -286,6 +301,7 @@ function bind(app) {
       const v = parseNum(adj.elements.value.value);
       if (v == null || Number.isNaN(v)) { toast("Enter an amount.", true); return; }
       const body = adj.elements.mode.value === "actual" ? { actual: v } : { delta: v };
+      body.unit = adj.elements.unit.value;
       body.reason = adj.elements.reason.value.trim() || null;
       try { await api("POST", `/api/stockroom/${id}/adjust`, body); await reload(app); }
       catch (err) { toast(err.message, true); }

@@ -14,6 +14,29 @@ export function fmt(v, sig = 3) {
   const decimals = Math.max(0, sig - 1 - Math.floor(Math.log10(Math.abs(f))));
   return f.toFixed(Math.min(decimals, 8));
 }
+/* Amounts: the stockroom keeps them in g or mL; they can be entered in these units (same factors as units.py). */
+export const MASS_UNITS = { mg: 0.001, g: 1, kg: 1000, oz: 28.349523125, lb: 453.59237 };
+export const VOLUME_UNITS = { "µL": 0.001, mL: 1, L: 1000, "fl oz": 29.5735295625, pt: 473.176473, qt: 946.352946, gal: 3785.411784 };
+const ALL_UNITS = { ...MASS_UNITS, ...VOLUME_UNITS };
+export const baseUnit = (u) => (u in VOLUME_UNITS ? "mL" : "g");
+const clean = (x) => Number(x.toPrecision(10));
+export const fromBase = (v, u) => (v == null || !(u in ALL_UNITS) ? v : clean(v / ALL_UNITS[u]));
+/** <option>s for a unit select: mass and volume groups, or only the family of `base` ("g" / "mL"). */
+export function unitOptions(selected, base = null) {
+  const grp = (label, units) => `<optgroup label="${label}">${Object.keys(units).map((u) => `<option ${u === selected ? "selected" : ""}>${u}</option>`).join("")}</optgroup>`;
+  return [base !== "mL" ? grp("Mass", MASS_UNITS) : "", base !== "g" ? grp("Volume", VOLUME_UNITS) : ""].join("");
+}
+/** An amount stored in g or mL, shown in kg or L from 1000 up. */
+export function fmtQty(v, base) {
+  if (v == null || v === "" || !isFinite(v)) return "–";
+  const big = Math.abs(v) >= 1000;
+  const unit = base === "mL" ? (big ? "L" : "mL") : big ? "kg" : "g";
+  return `${trimZeros(fmt(big ? v / 1000 : v, 4))} ${unit}`;
+}
+/** "2.500" → "2.5", "25.00" → "25". */
+export const trimZeros = (t) => (t.includes(".") ? t.replace(/\.?0+$/, "") : t);
+/** Price per g/mL, or per kg/L when the container holds 1000 or more: [value, unit]. */
+export const perUnit = (price, base, qty) => (price == null ? [null, base] : qty >= 1000 ? [price * 1000, base === "mL" ? "L" : "kg"] : [price, base]);
 export const fixed = (v, d) => (v === null || v === undefined || v === "" ? "" : Number(v).toFixed(d));
 
 /** Parse a typed number (accepts a decimal comma). null for empty, NaN for invalid. */

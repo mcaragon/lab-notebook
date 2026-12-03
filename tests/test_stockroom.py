@@ -141,3 +141,29 @@ def test_cannot_draw_from_someone_elses_container(client):
     rid = f.post(f"/api/experiments/{eid}/reagents", json={"name": "X"}).json()["reagent_id"]
     assert f.put(f"/api/reagents/{rid}", json={"stock_item_id": iid}).status_code == 404
     assert f.get("/api/stockroom/match", params={"q": "mine"}).json()["items"] == []
+
+
+def test_us_and_metric_units_are_converted_to_g_or_ml(client):
+    # a gallon of acetone: stored in mL, remembered as bought in gal
+    it = add(client, query="acetone", quantity=1, unit="gal", price=60, low_threshold=1, cid=180)["item"]
+    assert it["unit"] == "mL" and it["purchase_unit"] == "gal"
+    assert it["quantity"] == pytest.approx(3785.411784) and it["low_threshold"] == pytest.approx(3785.411784)
+    assert it["unit_price"] == pytest.approx(60 / 3785.411784)
+    iid = it["id"]
+    # amounts sent without a unit are in the purchase unit; a new unit is remembered
+    it = client.put(f"/api/stockroom/{iid}", json={"low_threshold": 0.25}).json()["item"]
+    assert it["low_threshold"] == pytest.approx(946.352946)
+    it = client.put(f"/api/stockroom/{iid}", json={"quantity": 4, "unit": "L"}).json()["item"]
+    assert it["quantity"] == pytest.approx(4000) and it["purchase_unit"] == "L"
+    # corrections in any unit of the same kind
+    it = client.post(f"/api/stockroom/{iid}/adjust", json={"delta": -1, "unit": "qt", "reason": "spill"}).json()["item"]
+    assert it["left"] == pytest.approx(4000 - 946.352946)
+    it = client.post(f"/api/stockroom/{iid}/adjust", json={"actual": 2.5, "unit": "l"}).json()["item"]
+    assert it["left"] == pytest.approx(2500)
+    assert client.post(f"/api/stockroom/{iid}/adjust", json={"delta": -1, "unit": "lb"}).status_code == 422
+    assert client.put(f"/api/stockroom/{iid}", json={"unit": "furlong"}).status_code == 422
+    # mass units: kg and lb
+    it = add(client, query="sodium chloride", quantity=2.5, unit="kg", cid=5234)["item"]
+    assert it["unit"] == "g" and it["quantity"] == pytest.approx(2500) and it["purchase_unit"] == "kg"
+    it = add(client, query="sodium chloride", quantity=1, unit="lbs", cid=5234)["item"]
+    assert it["quantity"] == pytest.approx(453.59237) and it["purchase_unit"] == "lb"

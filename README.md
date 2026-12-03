@@ -40,7 +40,8 @@ PubChem database** ([PubChem Local](https://github.com/mcaragon/local_pubchem_db
   (expiry, number of experiments) and download backups.
 - **Stockroom:** an inventory of the chemicals you have on hand, one entry per bottle: supplier, grade, lot, amount
   left, price (per g or mL), location and expiry, filled in from PubChem Local; corrections and stocktakes, low-stock
-  and expiry warnings. When you add a reagent, your bottles are offered first: picking one fills in the row and links
+  and expiry warnings. Amounts can be entered in metric or US units (mg, g, kg, oz, lb; µL, mL, L, fl oz, pt, qt,
+  gal): they are kept in g or mL and shown in kg or L from 1000 up. When you add a reagent, your bottles are offered first: picking one fills in the row and links
   it, so measured amounts come off the bottle and planned ones are held as *reserved* until the experiment is
   completed.
 - **Costs:** every input drawn from a bottle costs its amount × the bottle's price; intermediates carry their cost
@@ -204,6 +205,7 @@ and vibration alerts work everywhere.
 | `CLIENT_IP_HEADER` | | Header with the visitor's address set by your proxy, e.g. `CF-Connecting-IP` |
 | `SESSION_DAYS` | `30` | How long a sign-in lasts without use |
 | `ISSUES_URL` | this repository's issues | Where *Copy to GitHub* in Admin → Feedback opens a pre-filled issue; empty hides it |
+| `ENABLE_DOCS` | `false` | Serve the interactive API docs at `/docs`, `/redoc` and `/openapi.json`. Off by default so a public instance does not expose its API map; set `true` for local development |
 
 ## Accounts and exposing it
 

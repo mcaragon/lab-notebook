@@ -1,7 +1,7 @@
 /* Project page: experiments linked by material into a route that can branch and converge. Shows the route map, a
    table of the experiments with what each was made from, yields and what is left, branching, and reports (the whole
    project, or the route to one final product). */
-import { $, $$, api, debounce, esc, fmt, parseNum, toast } from "./util.js";
+import { $, $$, api, debounce, esc, fmt, fmtQty, parseNum, toast } from "./util.js";
 import { refreshSidebar } from "./sidebar.js";
 import { branchFrom } from "./widgets.js";
 import { money } from "./results.js";
@@ -85,8 +85,8 @@ async function draw(app) {
             <div class="sub">${esc([m.supplier, m.lot ? `lot ${m.lot}` : ""].filter(Boolean).join(" · ") || "no lot entered")}</div></td>
           <td class="sub">${m.uses.map((u) => `<a href="#/exp/${u.experiment_id}/plan">${esc(u.title)}</a>${u.taken_g != null ? ` · ${fmt(u.taken_g)} g` : ""}`).join("<br>")}</td>
           <td class="num">${g(m.used_g)}</td>
-          ${m.stock ? `<td class="num"><a href="#/stockroom" title="Amounts from the stockroom container">📦 ${esc(fmt(m.stock.quantity))} ${esc(m.stock.unit)}</a></td>
-            <td class="num ${m.stock.left != null && m.stock.left < 0 ? "neg" : ""}">${m.stock.left != null ? `${fmt(m.stock.left)} ${esc(m.stock.unit)}` : "–"}${m.stock.reserved ? `<div class="sub">${fmt(m.stock.reserved)} ${esc(m.stock.unit)} reserved</div>` : ""}</td>`
+          ${m.stock ? `<td class="num"><a href="#/stockroom" title="Amounts from the stockroom container">📦 ${esc(fmtQty(m.stock.quantity, m.stock.unit))}</a></td>
+            <td class="num ${m.stock.left != null && m.stock.left < 0 ? "neg" : ""}">${m.stock.left != null ? esc(fmtQty(m.stock.left, m.stock.unit)) : "–"}${m.stock.reserved ? `<div class="sub">${esc(fmtQty(m.stock.reserved, m.stock.unit))} reserved</div>` : ""}</td>`
           : `<td class="num"><span class="pct-in"><input class="amt sm" inputmode="decimal" data-onhand="${esc(m.key)}" value="${m.on_hand_g ?? ""}" placeholder="–" aria-label="Amount on hand (g)"> g</span></td>
           <td class="num ${m.left_g != null && m.left_g < 0 ? "neg" : ""}">${m.left_g != null ? g(m.left_g) : "–"}</td>`}
           <td class="actions"><button class="btn small" data-branch-sm="${m.reagent_id}" title="New first step from this batch">⑂ Branch</button></td>

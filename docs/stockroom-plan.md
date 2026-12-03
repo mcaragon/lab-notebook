@@ -71,6 +71,12 @@ Each step is usable on its own and ships as its own pull request.
 - Inputs without a price make a total *incomplete* (and say which); nothing is silently treated as free.
 - Reports: an "Include costs" checkbox (off by default) adds a cost section.
 
+### Units ✅ (v0.12)
+
+- Amounts (bought, low-stock level, corrections) can be entered in mg, g, kg, oz, lb, µL, mL, L, fl oz, pt, qt or
+  gal. They are stored in g or mL; the unit a container was bought in is remembered and shown ("1 gal (3.785 L)").
+- Amounts of 1000 g or mL and more are shown in kg or L, and their price per kg or per L.
+
 ### 4. Later
 
 - CSV import / export of the stockroom; reorder list from low stock.

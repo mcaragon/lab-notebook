@@ -44,6 +44,10 @@ def fmt(v: Any, sig: int = 3) -> str:
     return f"{f:.{decimals}f}"
 
 
+def _trim(t: str) -> str:
+    return t.rstrip("0").rstrip(".") if "." in t else t
+
+
 def fmt_fixed(v: Any, decimals: int) -> str:
     if v is None or v == "":
         return ""
@@ -201,6 +205,8 @@ def nfpa_svg(n: Optional[dict], size_mm: float = 7) -> str:
 
 _env.globals["nfpa_svg"] = nfpa_svg
 _env.filters["money"] = lambda v, cur="USD": costs_mod.money(v, cur)
+_env.filters["qty"] = lambda v, base="g": _trim(fmt(v / 1000, 4)) + (" L" if base == "mL" else " kg") if v is not None and abs(v) >= 1000 \
+    else _trim(fmt(v, 4)) + f" {base}"
 
 
 def _scheme_html(sch: dict, img_src: Callable[[dict, int, int], Optional[str]]) -> str:

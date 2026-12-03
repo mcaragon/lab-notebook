@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Optional
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # Free-text sections of an experiment (key, heading)
 SECTIONS = [
@@ -69,6 +69,7 @@ FIELDS = {
                     "extra_hazards", "hazard_notes", "form", "purity", "concentration_m", "wt_percent",
                     "solution_density", "supplier", "catalog_no", "grade", "lot", "quantity", "unit", "price",
                     "location", "received_at", "opened_at", "expires_at", "low_threshold", "status", "notes",
+                    "purchase_unit",
                     "updated_at"],
     "project_items": ["position"],
 }
@@ -511,6 +512,9 @@ class Store:
                           "ON DELETE SET NULL")
             if "currency" not in cols["users"]:
                 c.execute("ALTER TABLE users ADD COLUMN currency TEXT")
+            # v6: the unit a container was bought in (amounts are stored in g or mL)
+            if "purchase_unit" not in [r[1] for r in c.execute("PRAGMA table_info(stock_items)")]:
+                c.execute("ALTER TABLE stock_items ADD COLUMN purchase_unit TEXT")
             c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     @staticmethod

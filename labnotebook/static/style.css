@@ -780,8 +780,10 @@ details.menu .menu-list { position: absolute; right: 0; top: calc(100% + 4px); z
 .st-dl { display: grid; grid-template-columns: auto auto; gap: 3px 12px; margin: 0 0 10px; font-size: .86rem; }
 .st-dl dt { color: var(--muted); }
 .st-dl dd { margin: 0; text-align: right; }
-.st-adjust { margin-bottom: 8px; }
-.st-adjust input[name=value] { width: 80px; }
+.st-adjust { margin-bottom: 8px; flex-wrap: wrap; }
+.st-adjust input[name=reason] { flex: 1 1 60%; order: 5; }
+.st-adjust button { order: 6; }
+.st-adjust input[name=value] { width: 80px; flex: 1; }
 .st-adj li, .st-uses li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .st-adj li span, .st-uses li a { flex: 1; min-width: 0; }
 .st-actions { margin-top: 10px; }

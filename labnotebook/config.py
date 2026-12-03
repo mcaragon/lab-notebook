@@ -24,6 +24,9 @@ class Settings:
     client_ip_header: str = ""
     # Where "Report a problem" in the app sends people (empty: no link)
     issues_url: str = "https://github.com/mcaragon/lab-notebook/issues/new/choose"
+    # Serve the interactive API docs (/docs, /redoc, /openapi.json). Off by default so a public instance does not hand
+    # anonymous visitors its full API map; set ENABLE_DOCS=true for local development.
+    enable_docs: bool = False
 
     @property
     def db_path(self) -> Path:
@@ -43,4 +46,5 @@ def load_settings() -> Settings:
         admin_password=os.environ.get("ADMIN_PASSWORD", ""),
         client_ip_header=os.environ.get("CLIENT_IP_HEADER", "").strip(),
         issues_url=os.environ.get("ISSUES_URL", "https://github.com/mcaragon/lab-notebook/issues/new/choose").strip(),
+        enable_docs=os.environ.get("ENABLE_DOCS", "").strip().lower() in ("1", "true", "yes", "on"),
     )

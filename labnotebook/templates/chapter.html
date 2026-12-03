@@ -111,7 +111,7 @@
   {%- for x in c.cost.inputs %}
   <tr><td>{{ x.name }}</td>
     <td class="small">{% if x.source and x.source.kind == 'stock' %}{{ [x.source.supplier, ('lot ' ~ x.source.lot) if x.source.lot else None] | select | join(', ') }}{% elif x.source %}from an earlier step{% endif %}</td>
-    <td class="num">{% if x.amount is not none %}{{ x.amount | fmt }} {{ x.unit }}{% if x.estimated and x.cost is not none %}*{% endif %}{% endif %}</td>
+    <td class="num">{% if x.amount is not none %}{{ x.amount | qty(x.unit) }}{% if x.estimated and x.cost is not none %}*{% endif %}{% endif %}</td>
     <td class="num">{% if x.unit_price is not none %}{{ x.unit_price | money(cur) }}/{{ x.unit }}{% endif %}</td>
     <td class="num">{% if x.cost is not none %}{{ x.cost | money(cur) }}{% else %}<span class="small">no price</span>{% endif %}</td>
     <td class="num">{% if x.share is not none %}{{ '%.0f' % (x.share * 100) }}%{% endif %}</td></tr>
