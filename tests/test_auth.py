@@ -34,6 +34,25 @@ def test_sign_in_required_and_header_check(client):
     assert r.headers["x-frame-options"] == "SAMEORIGIN"
     assert anon.post("/api/auth/logout", headers={"X-Requested-With": "x"}).status_code == 200
     assert anon.get("/api/experiments").status_code == 401
+    # the API docs are not served by default (no endpoint map or schema for an anonymous visitor)
+    assert anon.get("/openapi.json").status_code == 404
+    assert anon.get("/docs").status_code == 404
+    assert anon.get("/redoc").status_code == 404
+
+
+def test_docs_served_when_enabled(tmp_path):
+    from conftest import mock_pubchem
+    import httpx
+    from labnotebook.app import create_app
+    from labnotebook.config import Settings
+    from labnotebook.pubchem import PubChemClient
+
+    settings = Settings(data_dir=tmp_path, pubchem_url="http://pubchem.test", pubchem_timeout=2, lab_name="Test Lab",
+                        author="A. Chemist", enable_docs=True)
+    app = create_app(settings, PubChemClient(settings.pubchem_url, transport=httpx.MockTransport(mock_pubchem)))
+    anon = TestClient(app)
+    assert anon.get("/openapi.json").status_code == 200
+    assert anon.get("/docs").status_code == 200
 
 
 def test_users_only_see_their_own_data(client):

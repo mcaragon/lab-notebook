@@ -205,6 +205,7 @@ and vibration alerts work everywhere.
 | `CLIENT_IP_HEADER` | | Header with the visitor's address set by your proxy, e.g. `CF-Connecting-IP` |
 | `SESSION_DAYS` | `30` | How long a sign-in lasts without use |
 | `ISSUES_URL` | this repository's issues | Where *Copy to GitHub* in Admin → Feedback opens a pre-filled issue; empty hides it |
+| `ENABLE_DOCS` | `false` | Serve the interactive API docs at `/docs`, `/redoc` and `/openapi.json`. Off by default so a public instance does not expose its API map; set `true` for local development |
 
 ## Accounts and exposing it
 

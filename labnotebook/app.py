@@ -327,8 +327,13 @@ def create_app(settings: Optional[Settings] = None, pubchem: Optional[PubChemCli
     reports = feedback.Feedback(store)
     stock = stockroom.Stockroom(store)
 
+    # The API docs (/docs, /redoc, /openapi.json) expose the full endpoint map and version; keep them off unless
+    # ENABLE_DOCS is set, so a public instance gives anonymous visitors nothing to recon.
+    docs = settings.enable_docs
     app = FastAPI(title="Lab Notebook", version=__version__,
-                  description="Organic chemistry lab notebook backed by PubChem Local.")
+                  description="Organic chemistry lab notebook backed by PubChem Local.",
+                  docs_url="/docs" if docs else None, redoc_url="/redoc" if docs else None,
+                  openapi_url="/openapi.json" if docs else None)
     app.state.store, app.state.pubchem, app.state.settings, app.state.auth = store, client, settings, accounts
 
     # -------------------------------------------------------------- first start
