@@ -1,5 +1,5 @@
 /* Results (yields and write-up), references (rows) and report export. */
-import { $, $$, esc, fmt, preserveFocus } from "./util.js";
+import { $, $$, esc, fmt, fmtQty, preserveFocus } from "./util.js";
 import { state, mutate, expId } from "./state.js";
 import { sectionField, bindSections } from "./expfields.js";
 
@@ -44,7 +44,7 @@ function costPanel(d) {
     <table class="cost-table"><thead><tr><th>Input</th><th>Source</th><th class="num">Amount</th><th class="num">Price</th><th class="num">Cost</th><th>Share</th></tr></thead>
       <tbody>${rows.map((x) => `<tr class="${x.cost == null ? "unpriced" : ""}">
         <td>${esc(x.name)}</td><td class="sub">${src(x)}</td>
-        <td class="num">${x.amount != null ? `${fmt(x.amount)} ${esc(x.unit)}${x.estimated ? ' <span class="tag" title="Planned amount: nothing measured yet">planned</span>' : ""}` : "–"}</td>
+        <td class="num">${x.amount != null ? `${esc(fmtQty(x.amount, x.unit))}${x.estimated ? ' <span class="tag" title="Planned amount: nothing measured yet">planned</span>' : ""}` : "–"}</td>
         <td class="num">${x.unit_price != null ? `${money(x.unit_price, cur)}/${esc(x.unit)}` : "–"}</td>
         <td class="num">${x.cost != null ? money(x.cost, cur) : `<span class="sub">${esc(x.why || "no price")}</span>`}</td>
         <td>${x.share != null ? `<span class="share"><span style="width:${Math.round(x.share * 100)}%"></span></span> ${Math.round(x.share * 100)}%` : ""}</td></tr>`).join("")}</tbody></table>

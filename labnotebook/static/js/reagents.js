@@ -1,7 +1,7 @@
 /* Reagents section, grouped by role (and by stage for a one-pot reaction in several stages). Planned and actual
    amounts, properties and hazards are on each row; the expandable detail panel edits chemical data, solution form,
    provenance and scheme placement. A starting material can be a portion of another experiment's product. */
-import { $, $$, api, autocomplete, esc, fmt, fixed, ghsImg, hCode, hText, nfpaDiamond, parseNum, preserveFocus, toast } from "./util.js";
+import { $, $$, api, autocomplete, esc, fmt, fmtQty, fixed, ghsImg, hCode, hText, nfpaDiamond, parseNum, perUnit, preserveFocus, toast } from "./util.js";
 import { state, mutate, expId, multiStage } from "./state.js";
 
 const GROUPS = [
@@ -114,7 +114,7 @@ const money = (v) => {
   } catch { return v.toFixed(2); }
 };
 const stockLine = (i) => [i.supplier || "unknown supplier", i.grade, i.purity ? `${fmt(i.purity)}%` : "", i.lot ? `lot ${i.lot}` : "",
-  i.left != null ? `${fmt(i.left, 4)} ${i.unit} left` : "", i.unit_price != null ? `${money(i.unit_price)}/${i.unit}` : "", i.location]
+  i.left != null ? `${fmtQty(i.left, i.unit)} left` : "", i.unit_price != null ? (([p, u]) => `${money(p)}/${u}`)(perUnit(i.unit_price, i.unit, i.quantity)) : "", i.location]
   .filter(Boolean).join(" · ");
 
 /** The container a row is drawn from, or a hint that the compound is in the stockroom. */
@@ -122,7 +122,7 @@ function stockChip(r) {
   if (r.role === "product") return "";
   if (r.stock) {
     const s = r.stock;
-    return `<button class="badge stock ${s.low ? "low" : ""}" data-stock="${r.id}" title="Drawn from: ${esc(stockLine(s))}. Click to change.">📦 ${esc(s.supplier || "stockroom")}${s.lot ? ` · ${esc(s.lot)}` : ""}${s.left != null ? ` · ${esc(fmt(s.left, 3))} ${esc(s.unit)} left` : ""}</button>`;
+    return `<button class="badge stock ${s.low ? "low" : ""}" data-stock="${r.id}" title="Drawn from: ${esc(stockLine(s))}. Click to change.">📦 ${esc(s.supplier || "stockroom")}${s.lot ? ` · ${esc(s.lot)}` : ""}${s.left != null ? ` · ${esc(fmtQty(s.left, s.unit))} left` : ""}</button>`;
   }
   return r.stock_count ? `<button class="badge stock add" data-stock="${r.id}" title="Pick the container this comes from">📦 in stock (${r.stock_count})</button>` : "";
 }

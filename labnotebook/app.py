@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import __version__, actions, auth, costs, db, feedback, hazards, projects, report, scheme, stockroom, stoich, structures
+from . import __version__, actions, auth, costs, db, feedback, hazards, projects, report, scheme, stockroom, stoich, structures, units
 from .config import Settings, load_settings
 from .pubchem import PubChemClient, PubChemUnavailable, summary_to_reagent
 
@@ -250,7 +250,7 @@ class StockIn(BaseModel):
     grade: Optional[str] = None
     lot: Optional[str] = None
     quantity: Optional[float] = None
-    unit: Optional[Literal["g", "mL"]] = None
+    unit: Optional[str] = None  # any mass or volume unit (see units.py); quantity and low_threshold are in it
     price: Optional[float] = None
     location: Optional[str] = None
     received_at: Optional[str] = None
@@ -262,8 +262,9 @@ class StockIn(BaseModel):
 
 
 class AdjustIn(BaseModel):
-    delta: Optional[float] = None   # signed change in the container's unit
+    delta: Optional[float] = None   # signed change
     actual: Optional[float] = None  # or: the amount actually found (stocktake)
+    unit: Optional[str] = None      # of delta / actual (default: the container's g or mL)
     reason: Optional[str] = None
 
 
@@ -1748,6 +1749,25 @@ def create_app(settings: Optional[Settings] = None, pubchem: Optional[PubChemCli
         view = stock_view(it, stock.correction_totals(uid()), stock_usage(uid()))
         return {"item": view, "adjustments": stock.adjustments(item_id)}
 
+    def stock_units(data: dict, current: Optional[dict] = None) -> dict:
+        """Convert ``quantity`` and ``low_threshold`` from the unit they were entered in to g or mL, and remember that
+        unit as the container's purchase unit. Without a unit, they are in the container's purchase unit."""
+        given = data.pop("unit", None)
+        unit = units.normalize(given) if given is not None else None
+        if given is not None and unit is None:
+            raise HTTPException(422, f"Unknown unit {given!r}.")
+        if unit is None:
+            if not ({"quantity", "low_threshold"} & data.keys()):
+                return data
+            unit = units.normalize((current or {}).get("purchase_unit")) or (current or {}).get("unit") or "g"
+        for k in ("quantity", "low_threshold"):
+            if data.get(k) is not None:
+                if data[k] < 0:
+                    raise HTTPException(422, "Amounts and prices cannot be negative.")
+                data[k] = units.to_base(data[k], unit)
+        data["unit"], data["purchase_unit"] = units.base(unit), unit
+        return data
+
     @app.get("/api/stockroom")
     def list_stock():
         items = stock_list(uid())
@@ -1766,12 +1786,12 @@ def create_app(settings: Optional[Settings] = None, pubchem: Optional[PubChemCli
                                                                      for k in ("name", "label", "cas", "formula"))))]
         items.sort(key=lambda i: (-(recent.get(i["id"]) or 0), (i.get("label") or i["name"]).lower(), i["id"]))
         keep = ("id", "cid", "name", "label", "cas", "formula", "supplier", "grade", "lot", "purity", "form",
-                "concentration_m", "location", "unit", "left", "available", "unit_price", "low", "expired")
+                "concentration_m", "location", "quantity", "unit", "left", "available", "unit_price", "low", "expired")
         return {"items": [{k: i.get(k) for k in keep} for i in items[:limit]], "currency": me().get("currency") or "USD"}
 
     @app.post("/api/stockroom", status_code=201)
     def add_stock(body: StockIn):
-        data = body.model_dump(exclude_unset=True)
+        data = stock_units(body.model_dump(exclude_unset=True))
         values, warning = chem_lookup(data)
         values.setdefault("received_at", db.now()[:10])
         iid = stock.create(uid(), values)
@@ -1786,7 +1806,7 @@ def create_app(settings: Optional[Settings] = None, pubchem: Optional[PubChemCli
     @app.put("/api/stockroom/{item_id}")
     def update_stock(item_id: int, body: StockIn):
         current = need_item(item_id)
-        data = body.model_dump(exclude_unset=True)
+        data = stock_units(body.model_dump(exclude_unset=True), current)
         data.pop("query", None)
         changed = [k for k in data if k in db.CHEM_FIELDS and data[k] != current.get(k)]
         if changed:
@@ -1816,7 +1836,15 @@ def create_app(settings: Optional[Settings] = None, pubchem: Optional[PubChemCli
 
     @app.post("/api/stockroom/{item_id}/adjust")
     def adjust_stock(item_id: int, body: AdjustIn):
-        need_item(item_id)
+        it = need_item(item_id)
+        if body.unit:
+            unit = units.normalize(body.unit)
+            if unit is None:
+                raise HTTPException(422, f"Unknown unit {body.unit!r}.")
+            if units.base(unit) != (it.get("unit") or "g"):
+                raise HTTPException(422, f"This container is kept in {it.get('unit') or 'g'}: use a "
+                                         f"{'mass' if it.get('unit') == 'g' else 'volume'} unit.")
+            body.delta, body.actual = units.to_base(body.delta, unit), units.to_base(body.actual, unit)
         if body.actual is not None:
             if body.actual < 0:
                 raise HTTPException(422, "Enter the amount found (0 or more).")

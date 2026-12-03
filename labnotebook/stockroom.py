@@ -24,7 +24,7 @@ CHEM = ["cid", "pubchem_url", "name", "iupac_name", "cas", "formula", "smiles", 
         "extra_hazards", "hazard_notes"]
 FIELDS = CHEM + ["form", "purity", "concentration_m", "wt_percent", "solution_density", "supplier", "catalog_no",
                  "grade", "lot", "quantity", "unit", "price", "location", "received_at", "opened_at", "expires_at",
-                 "low_threshold", "status", "notes"]
+                 "low_threshold", "status", "notes", "purchase_unit"]
 EXPIRING_DAYS = 30
 
 
